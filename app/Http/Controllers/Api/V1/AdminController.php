@@ -803,7 +803,7 @@ class AdminController extends Controller
 
         try {
             Http::timeout(2)->post("{$frontendUrl}/api/revalidate", [
-                'secret' => env('REVALIDATE_SECRET', 'krishisheva-revalidate'),
+                'secret' => env('REVALIDATE_SECRET', 'chashghor-revalidate'),
             ]);
         } catch (\Throwable) {
             // Do not block admin API if frontend dev server is not running

@@ -80,7 +80,7 @@ class ApiSmokeTest extends TestCase
     public function test_admin_can_login_and_fetch_dashboard(): void
     {
         $login = $this->postJson('/api/admin/login', [
-            'email' => 'admin@krishisheva.example',
+            'email' => 'admin@chashghor.com',
             'password' => 'Admin@1234',
         ]);
 
@@ -97,7 +97,7 @@ class ApiSmokeTest extends TestCase
     public function test_admin_can_add_and_remove_product_images_and_variants(): void
     {
         $login = $this->postJson('/api/admin/login', [
-            'email' => 'admin@krishisheva.example',
+            'email' => 'admin@chashghor.com',
             'password' => 'Admin@1234',
         ]);
         $token = $login->json('token');
