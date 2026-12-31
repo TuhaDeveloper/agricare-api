@@ -628,9 +628,9 @@ class DatabaseSeeder extends Seeder
         }
 
         $settings = [
-            ['key' => 'support_phone', 'value_text' => '+৮৮০ ১৭০০-০০০০০০', 'group_name' => 'contact'],
-            ['key' => 'support_email', 'value_text' => 'support@chashghor.com', 'group_name' => 'contact'],
-            ['key' => 'support_address', 'value_text' => 'মিরপুর-২, ঢাকা-১২১৬', 'group_name' => 'contact'],
+            ['key' => 'support_phone', 'value_text' => '০১৯৮৬-৯৩৪৫৮৪', 'group_name' => 'contact'],
+            ['key' => 'support_email', 'value_text' => 'jahid2005tuha@gmail.com', 'group_name' => 'contact'],
+            ['key' => 'support_address', 'value_text' => 'মহাখালী, ঢাকা', 'group_name' => 'contact'],
             ['key' => 'cod_enabled', 'value_text' => '1', 'group_name' => 'commerce'],
             ['key' => 'announcement_text', 'value_text' => 'ঢাকায় ২৪–৪৮ ঘণ্টায় ক্যাশ অন ডেলিভারি (COD) · ৭ দিনের সহজ রিটার্ন', 'group_name' => 'commerce'],
             ['key' => 'digest_time_dhaka', 'value_text' => '08:00', 'group_name' => 'automation'],

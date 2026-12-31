@@ -791,6 +791,8 @@ class AdminController extends Controller
             );
         }
 
+        $this->notifyFrontendRevalidate();
+
         return response()->json(['data' => SiteSetting::all()]);
     }
 

@@ -29,7 +29,7 @@ class PlantCheckController extends Controller
         $symptoms = $request->string('symptoms')->trim()->toString();
         $duration = $request->string('duration')->trim()->toString();
 
-        $apiKey = trim((string) env('GEMINI_API_KEY', ''));
+        $apiKey = trim((string) config('services.gemini.key', ''));
         $analysis = null;
 
         if ($apiKey !== '') {
@@ -123,7 +123,7 @@ class PlantCheckController extends Controller
         string $symptoms,
         string $duration
     ): ?array {
-        $model = env('GEMINI_FLASH_MODEL', 'gemini-3.5-flash-lite');
+        $model = trim((string) config('services.gemini.flash_model', 'gemini-3.5-flash-lite')) ?: 'gemini-3.5-flash-lite';
         $base64 = base64_encode(file_get_contents($filePath));
 
         $prompt = "আপনি বাংলাদেশের ছাদবাগান ও ঘরোয়া বাগানের জন্য একজন সহায়ক AI উদ্ভিদ-পরিচর্যা সহকারী।\n"
