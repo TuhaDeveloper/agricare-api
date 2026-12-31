@@ -81,7 +81,11 @@ Route::prefix('admin')->group(function () {
 
         Route::get('/guides', [AdminController::class, 'guides']);
         Route::post('/guides', [AdminController::class, 'storeGuide']);
+        Route::put('/guides/auto-blog/settings', [AdminController::class, 'updateAutoBlogSettings']);
+        Route::post('/guides/auto-blog/generate', [AdminController::class, 'generateAutoBlog']);
         Route::put('/guides/{guide}', [AdminController::class, 'updateGuide']);
+        Route::delete('/guides/{guide}', [AdminController::class, 'destroyGuide']);
+        Route::post('/guides/{guide}/regenerate-image', [AdminController::class, 'regenerateGuideImage']);
 
         Route::get('/updates', [AdminController::class, 'updates']);
         Route::post('/updates', [AdminController::class, 'storeUpdate']);

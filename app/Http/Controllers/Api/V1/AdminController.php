@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\AgriUpdate;
+use App\Models\AiGenerationJob;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Coupon;
@@ -25,6 +26,7 @@ use App\Models\StockMovement;
 use App\Models\SupportLead;
 use App\Models\Testimonial;
 use App\Models\UnmetDemand;
+use App\Services\AutoBlogGeneratorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -670,10 +672,16 @@ class AdminController extends Controller
         return response()->json(['data' => $coupon->fresh()]);
     }
 
-    public function guides(): JsonResponse
+    public function guides(AutoBlogGeneratorService $autoBlog): JsonResponse
     {
         return response()->json([
             'data' => Guide::latest()->get(),
+            'autoBlogSettings' => $autoBlog->getPublicSettings(),
+            'autoBlogJobs' => AiGenerationJob::query()
+                ->whereIn('job_type', ['guide_from_digest', 'guide_from_question'])
+                ->latest('created_at')
+                ->limit(15)
+                ->get(),
         ]);
     }
 
@@ -685,21 +693,34 @@ class AdminController extends Controller
             'category_bn' => ['required', 'string', 'max:80'],
             'content' => ['required', 'string'],
             'tips' => ['nullable', 'string'],
+            'focus_keyword_bn' => ['nullable', 'string', 'max:160'],
+            'meta_title_bn' => ['nullable', 'string', 'max:255'],
+            'meta_description_bn' => ['nullable', 'string'],
+            'cover_image_url' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:draft,approved,scheduled,published'],
         ]);
 
         $paragraphs = array_values(array_filter(array_map('trim', explode("\n", $validated['content']))));
-        $tips = $validated['tips']
+        $tips = ! empty($validated['tips'])
             ? array_values(array_filter(array_map('trim', explode("\n", $validated['tips']))))
             : [];
 
+        $baseSlug = Str::slug($validated['title_bn'], '-');
+        if ($baseSlug === '') {
+            $baseSlug = 'guide-'.now()->format('Ymd-His');
+        }
+
         $guide = Guide::create([
             'author_id' => $request->user()?->id,
-            'slug' => Str::slug($validated['title_bn'], '-').'-'.strtolower(Str::random(4)),
+            'slug' => $baseSlug.'-'.strtolower(Str::random(4)),
             'title_bn' => $validated['title_bn'],
             'summary_bn' => $validated['summary_bn'],
+            'meta_title_bn' => ($validated['meta_title_bn'] ?? null) ?: $validated['title_bn'],
+            'meta_description_bn' => ($validated['meta_description_bn'] ?? null) ?: $validated['summary_bn'],
+            'focus_keyword_bn' => $validated['focus_keyword_bn'] ?? null,
             'category_bn' => $validated['category_bn'],
-            'cover_image_url' => '/images/guide-rooftop-chili.jpg',
+            'cover_image_url' => ($validated['cover_image_url'] ?? null) ?: '/images/guide-rooftop-chili.jpg',
+            'image_provider' => 'manual',
             'content_paragraphs_json' => $paragraphs,
             'tips_json' => $tips,
             'read_time_minutes' => max(2, count($paragraphs) + 1),
@@ -708,6 +729,7 @@ class AdminController extends Controller
         ]);
 
         $this->notifyFrontendRevalidate();
+
         return response()->json(['data' => $guide], 201);
     }
 
@@ -716,6 +738,16 @@ class AdminController extends Controller
         $validated = $request->validate([
             'title_bn' => ['sometimes', 'string', 'max:220'],
             'summary_bn' => ['sometimes', 'string'],
+            'meta_title_bn' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'meta_description_bn' => ['sometimes', 'nullable', 'string'],
+            'focus_keyword_bn' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'keywords_json' => ['sometimes', 'nullable', 'array'],
+            'key_takeaways_json' => ['sometimes', 'nullable', 'array'],
+            'sections_json' => ['sometimes', 'nullable', 'array'],
+            'content_paragraphs_json' => ['sometimes', 'nullable', 'array'],
+            'tips_json' => ['sometimes', 'nullable', 'array'],
+            'faq_json' => ['sometimes', 'nullable', 'array'],
+            'cover_image_url' => ['sometimes', 'nullable', 'string', 'max:255'],
             'category_bn' => ['sometimes', 'string', 'max:80'],
             'status' => ['sometimes', 'in:draft,approved,scheduled,published'],
         ]);
@@ -724,10 +756,101 @@ class AdminController extends Controller
             $validated['published_at'] = now();
         }
 
+        if (isset($validated['sections_json']) && is_array($validated['sections_json']) && ! isset($validated['content_paragraphs_json'])) {
+            $validated['content_paragraphs_json'] = collect($validated['sections_json'])
+                ->filter(fn ($s) => is_array($s) && ! empty($s['body']))
+                ->pluck('body')
+                ->values()
+                ->all();
+        }
+
         $guide->update($validated);
         $this->notifyFrontendRevalidate();
 
         return response()->json(['data' => $guide->fresh()]);
+    }
+
+    public function destroyGuide(Guide $guide): JsonResponse
+    {
+        $guide->delete();
+        $this->notifyFrontendRevalidate();
+
+        return response()->json(['deleted' => true]);
+    }
+
+    public function updateAutoBlogSettings(Request $request, AutoBlogGeneratorService $autoBlog): JsonResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['sometimes', 'boolean'],
+            'frequency' => ['sometimes', 'in:daily,every_2_days,weekly'],
+            'run_time' => ['sometimes', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'publish_mode' => ['sometimes', 'in:draft,published'],
+            'image_provider' => ['sometimes', 'in:auto,gemini,muse,library'],
+            'muse_endpoint' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'muse_api_key' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'clear_muse_api_key' => ['sometimes', 'boolean'],
+            'default_category' => ['sometimes', 'string', 'max:80'],
+        ]);
+
+        $settings = $autoBlog->saveSettings($validated);
+
+        return response()->json(['autoBlogSettings' => $settings]);
+    }
+
+    public function generateAutoBlog(Request $request, AutoBlogGeneratorService $autoBlog): JsonResponse
+    {
+        $validated = $request->validate([
+            'topic' => ['nullable', 'string', 'max:255'],
+            'category_bn' => ['nullable', 'string', 'max:80'],
+            'publish_mode' => ['nullable', 'in:draft,published'],
+            'image_provider' => ['nullable', 'in:auto,gemini,muse,library'],
+        ]);
+
+        try {
+            $result = $autoBlog->generateBlog([
+                'topic' => $validated['topic'] ?? null,
+                'category_bn' => $validated['category_bn'] ?? null,
+                'publish_mode' => $validated['publish_mode'] ?? null,
+                'image_provider' => $validated['image_provider'] ?? null,
+                'trigger' => 'manual_dashboard',
+            ]);
+
+            $this->notifyFrontendRevalidate();
+
+            return response()->json([
+                'data' => $result['guide'],
+                'imageNote' => $result['imageNote'],
+                'modelUsed' => $result['modelUsed'],
+                'job' => $result['job'],
+                'autoBlogSettings' => $autoBlog->getPublicSettings(),
+            ], 201);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => $e->getMessage() ?: 'AI ব্লগ তৈরি করা যায়নি।',
+            ], 422);
+        }
+    }
+
+    public function regenerateGuideImage(Request $request, Guide $guide, AutoBlogGeneratorService $autoBlog): JsonResponse
+    {
+        $validated = $request->validate([
+            'prompt' => ['nullable', 'string', 'max:1000'],
+            'image_provider' => ['nullable', 'in:auto,gemini,muse,library'],
+        ]);
+
+        $result = $autoBlog->regenerateGuideImage(
+            $guide,
+            $validated['prompt'] ?? null,
+            $validated['image_provider'] ?? null
+        );
+
+        $this->notifyFrontendRevalidate();
+
+        return response()->json([
+            'data' => $result['guide'],
+            'provider' => $result['provider'],
+            'note' => $result['note'],
+        ]);
     }
 
     public function updates(): JsonResponse

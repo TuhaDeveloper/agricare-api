@@ -17,3 +17,8 @@ Schedule::command('app:generate-guide-drafts')
     ->timezone('Asia/Dhaka')
     ->dailyAt('09:00')
     ->withoutOverlapping();
+
+Schedule::command('app:run-auto-blog')
+    ->timezone('Asia/Dhaka')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();
